@@ -83,7 +83,7 @@ class SteamGridDBHelper:
         except OSError as Error:
             logger.warning("Failed writing cached JSON %s: %s", cache_filename, Error)
 
-    def search_id(self, steam_app_id: str) -> int | None:
+    def search_id(self, steam_app_id: str, game_name: str = "") -> int | None:
         cache_key = f"game_{steam_app_id}.json"
         cache_data = self._read_json_cache(cache_key)
 
@@ -97,17 +97,34 @@ class SteamGridDBHelper:
             return None
 
         url = f"{BASE_URL}/games/steam/{steam_app_id}"
+        data = self._fetch_data(url)
+
+        if not data and game_name.strip():
+            encoded_name = urllib.parse.quote(game_name.strip())
+            search_url = f"{BASE_URL}/search/autocomplete/{encoded_name}"
+            results = self._fetch_data(search_url)
+
+            if isinstance(results, list) and results:
+                data = results[0]
+
+        if isinstance(data, dict):
+            game_id = data.get("id")
+            if isinstance(game_id, int):
+                self._write_json_cache(cache_key, data)
+                return game_id
+
+        return None
+
+    def _fetch_data(self, url: str) -> dict[str, object] | list[dict[str, object]] | None:
         request = urllib.request.Request(url, headers=self._get_headers())
 
         try:
             with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
                 data = json.loads(response.read().decode("utf-8"))
                 if data.get("success") and data.get("data"):
-                    game_data = data["data"]
-                    self._write_json_cache(cache_key, game_data)
-                    return game_data.get("id")
+                    return data["data"]
         except (urllib.error.URLError, TimeoutError) as Error:
-            logger.error("Error querying SteamGridDB API: %s", Error)
+            logger.error("Error querying SteamGridDB API (%s): %s", url, Error)
 
         return None
 

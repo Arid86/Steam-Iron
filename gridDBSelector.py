@@ -137,7 +137,7 @@ class SteamGridDBSelectorWindow(Adw.Window):
         self._force_ui_update()
         time.sleep(0.25)
 
-        sgdb_game_id = self.helper.search_id(self.steam_app_id)
+        sgdb_game_id = self.helper.search_id(self.steam_app_id, self.game_name)
         if not sgdb_game_id:
             self._show_status(
                 "image-missing-symbolic",
