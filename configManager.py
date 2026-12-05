@@ -1,14 +1,27 @@
+# configManager.py
+# pyright: reportAttributeAccessIssue=false
 import json
 import logging
 import os
 
-import keyring
-from keyring.errors import KeyringError
+import gi
+
+gi.require_version("Secret", "1")
+from gi.repository import GLib, Secret
 
 logger = logging.getLogger(__name__)
 
 SERVICE_NAME = "steam-iron"
 KEY_NAME = "steamgriddb_api_key"
+
+STEAMGRIDDB_API_SCHEMA = Secret.Schema.new(
+    "io.github.arid86.steam-iron",
+    Secret.SchemaFlags.NONE,
+    {
+        "service": Secret.SchemaAttributeType.STRING,
+        "key": Secret.SchemaAttributeType.STRING,
+    },
+)
 
 APPLICATION_PATH = os.path.dirname(os.path.abspath(__file__))
 
@@ -46,12 +59,16 @@ class ConfigManager:
     def get_api_key(self) -> str:
         env_key = os.environ.get("STEAMGRIDDB_API_KEY")
         if env_key:
-            return env_key.strip();
+            return env_key.strip()
 
         try:
-            secret = keyring.get_password(SERVICE_NAME, KEY_NAME)
+            secret = Secret.password_lookup_sync(
+                STEAMGRIDDB_API_SCHEMA,
+                {"service": SERVICE_NAME, "key": KEY_NAME},
+                None,
+            )
             return secret if secret is not None else ""
-        except KeyringError as Error:
+        except GLib.Error as Error:
             logger.warning("Failed to retrieve API Key from keyring: %s", Error)
             return ""
 
@@ -60,17 +77,54 @@ class ConfigManager:
 
         try:
             if not key:
-                try:
-                    keyring.delete_password(SERVICE_NAME, KEY_NAME)
-                except KeyringError as Error:
-                    logger.warning("Failed to delete API Key from keyring: %s", Error)
+                Secret.password_clear_sync(
+                    STEAMGRIDDB_API_SCHEMA,
+                    {"service": SERVICE_NAME, "key": KEY_NAME},
+                    None,
+                )
                 return True
 
-            keyring.set_password(SERVICE_NAME, KEY_NAME, key)
-            return True
-        except KeyringError as Error:
+            return Secret.password_store_sync(
+                STEAMGRIDDB_API_SCHEMA,
+                {"service": SERVICE_NAME, "key": KEY_NAME},
+                Secret.COLLECTION_DEFAULT,
+                "SteamGridDB API KEY",
+                key,
+                None,
+            )
+        except GLib.Error as Error:
             logger.error("Failed to save API Key to keyring: %s", Error)
             return False
+
+# Moving this to gi.Secret to reduce Flatpak permissions
+#     def get_api_key(self) -> str:
+#         env_key = os.environ.get("STEAMGRIDDB_API_KEY")
+#         if env_key:
+#             return env_key.strip();
+#
+#         try:
+#             secret = keyring.get_password(SERVICE_NAME, KEY_NAME)
+#             return secret if secret is not None else ""
+#         except KeyringError as Error:
+#             logger.warning("Failed to retrieve API Key from keyring: %s", Error)
+#             return ""
+
+#     def set_api_key(self, api_key: str) -> bool:
+#         key = api_key.strip()
+#
+#         try:
+#             if not key:
+#                 try:
+#                     keyring.delete_password(SERVICE_NAME, KEY_NAME)
+#                 except KeyringError as Error:
+#                     logger.warning("Failed to delete API Key from keyring: %s", Error)
+#                 return True
+#
+#             keyring.set_password(SERVICE_NAME, KEY_NAME, key)
+#             return True
+#         except KeyringError as Error:
+#             logger.error("Failed to save API Key to keyring: %s", Error)
+#             return False
 
 # Old api_key saving, using keyring now.
 #
