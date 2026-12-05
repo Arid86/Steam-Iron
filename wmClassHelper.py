@@ -147,11 +147,12 @@ class WMClassHelper:
         callback(deduplicated_processes, None)
 
     def _extract_appid(self, environ: str) -> str:
-        match = re.search(r"(?:SteamAppId|SteamGameId|STEAM_COMPAT_APP_ID)=(\d+)", environ)
-        if match:
-            return match.group(1)
+        matches = re.findall(r"(?:SteamAppId|SteamGameId|STEAM_COMPAT_APP_ID)=(\d+)", environ)
+        for appid in matches:
+            if appid != "0":
+                return appid
 
-        return "N/A"
+        return "0" if matches else "N/A"
 
     def _extract_wmclass(self, cmdline_args: list[str], environ_args: list[str], comm: str = "", appid: str = "") -> str:
         is_wayland = "PROTON_ENABLE_WAYLAND=1" in environ_args
