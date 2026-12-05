@@ -115,11 +115,21 @@ class SteamGridDBSelectorWindow(Adw.Window):
 
         self.flowbox.connect("child-activated", self._on_item_selected)
 
+    def _show_status(self, icon_name: str, title: str, description: str) -> None:
+        self.progress_box.set_visible(False)
+        self.scrolled.set_visible(False)
+        self.status_page.set_icon_name(icon_name)
+        self.status_page.set_title(title)
+        self.status_page.set_description(description)
+        self.status_page.set_visible(True)
+
     def _load_icons(self) -> None:
         if not self.helper.api_key:
-            self.progress_box.set_visible(False)
-            self.scrolled.set_visible(False)
-            self.status_page.set_visible(True)
+            self._show_status(
+                "dialog-password-symbolic",
+                "No StreamGridDB API Key Found",
+                "Add your SteamGridDB API Key in Preferences to search and download game icons."
+            )
             return
 
         self.status_label.set_text("Connecting to SteamGridDB...")
@@ -129,8 +139,11 @@ class SteamGridDBSelectorWindow(Adw.Window):
 
         sgdb_game_id = self.helper.search_id(self.steam_app_id)
         if not sgdb_game_id:
-            self.status_label.set_text("No game available for App ID: %s", sgdb_game_id)
-            self.progress_bar.set_visible(False)
+            self._show_status(
+                "image-missing-symbolic",
+                "Game not found on SteamGridDB",
+                f"No SteamGridDB entry found for {self.game_name} (App ID: {self.steam_app_id}), or request timed out.",
+            )
             return
 
         self.status_label.set_text("Fetching available icons...")
@@ -142,8 +155,11 @@ class SteamGridDBSelectorWindow(Adw.Window):
         total_icons = len(icons)
 
         if not total_icons:
-            self.status_label.set_text("No icons available for App ID: %s", sgdb_game_id)
-            self.progress_bar.set_visible(False)
+            self._show_status(
+                "image-missing-symbolic",
+                "No Icons Available",
+                f"No icons found on SteamGridDB for {self.game_name} (App ID: {self.steam_app_id}).",
+            )
             return
 
         for index, icon in enumerate(icons, start=1):

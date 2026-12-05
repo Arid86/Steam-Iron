@@ -37,6 +37,7 @@ for directory in [ICON_CACHE_DIR, JSON_CACHE_DIR, ICONS_DIR]:
         gio_dir.make_directory_with_parents(None)
 
 BASE_URL = "https://www.steamgriddb.com/api/v2"
+REQUEST_TIMEOUT =  8
 CACHE_TTL_DAYS = 7
 CACHE_TTL_SECONDS = int(timedelta(days=CACHE_TTL_DAYS).total_seconds())
 
@@ -99,13 +100,13 @@ class SteamGridDBHelper:
         request = urllib.request.Request(url, headers=self._get_headers())
 
         try:
-            with urllib.request.urlopen(request) as response:
+            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
                 data = json.loads(response.read().decode("utf-8"))
                 if data.get("success") and data.get("data"):
                     game_data = data["data"]
                     self._write_json_cache(cache_key, game_data)
                     return game_data.get("id")
-        except urllib.error.URLError as Error:
+        except (urllib.error.URLError, TimeoutError) as Error:
             logger.error("Error querying SteamGridDB API: %s", Error)
 
         return None
@@ -130,7 +131,7 @@ class SteamGridDBHelper:
                     icons_list = data.get("data", [])
                     self._write_json_cache(cache_key, icons_list)
                     return icons_list
-        except urllib.error.URLError as Error:
+        except (urllib.error.URLError, TimeoutError) as Error:
             logger.error("Error fetching icons for: %s Error: %s", sgdb_game_id, Error)
         return []
 
@@ -155,7 +156,7 @@ class SteamGridDBHelper:
             out_stream.close(None)
 
             return target_path
-        except (urllib.error.URLError, GLib.Error) as Error:
+        except (urllib.error.URLError, TimeoutError, GLib.Error) as Error:
             logger.error("Error downloading icon %s: %s", icon_id, Error)
             return None
 
